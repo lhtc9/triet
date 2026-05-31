@@ -128,58 +128,70 @@ function updateScore(){
   document.getElementById('nCorrect').textContent=solved.filter(v=>!v.wrong.length).length;
 }
 
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+
 function render(){
   buildTabs();
   const root=document.getElementById('quiz');
   root.innerHTML='';
+  const mix = filter!==-1;          // xem 1 chuong -> dao; "Tat ca" -> giu nguyen
   DATA.forEach((chap,ci)=>{
     if(filter!==-1 && filter!==ci) return;
     const h=document.createElement('div');
     h.className='chap-title'; h.textContent=chap.title;
     root.appendChild(h);
-    chap.questions.forEach((q,qi)=>{
-      const key=ci+'-'+qi;
+    let qlist=chap.questions.map((q,qi)=>({q,qi}));
+    if(mix) qlist=shuffle(qlist);   // dao thu tu cau hoi
+    qlist.forEach((item,pos)=>{
+      const q=item.q, qi=item.qi, key=ci+'-'+qi;
       const card=document.createElement('div'); card.className='q';
       const stem=document.createElement('div'); stem.className='q-stem';
-      stem.innerHTML='<span class="num">'+(qi+1)+'. </span>'+escapeHtml(q.q);
+      stem.innerHTML='<span class="num">'+(pos+1)+'. </span>'+escapeHtml(q.q);
       card.appendChild(stem);
       if(q.noCorrect){
         const n=document.createElement('div'); n.className='note';
         n.textContent='⚠ Tài liệu gốc chưa tô đáp án cho câu này.';
         card.appendChild(n);
       }
+      let opts=q.options.map((o,oi)=>({o,oi}));
+      if(mix) opts=shuffle(opts);   // dao vi tri A/B/C/D
       const btns=[];
       function reveal(){
         const rec=answered[key];
-        btns.forEach((b,oi)=>{
+        btns.forEach((b,di)=>{
+          const oo=opts[di];
           b.classList.remove('correct','wrong');
-          if(rec && rec.solved && q.options[oi].correct){
+          if(rec && rec.solved && oo.o.correct){
             b.classList.add('correct'); b.disabled=true;   // chon dung -> khoa ca cau
           } else if(rec && rec.solved){
             b.disabled=true;
-          } else if(rec && rec.wrong.includes(oi)){
+          } else if(rec && rec.wrong.includes(oo.oi)){
             b.classList.add('wrong'); b.disabled=true;       // sai -> khoa rieng dap an do
           } else {
             b.disabled=false;                                // van chon duoc
           }
         });
       }
-      q.options.forEach((o,oi)=>{
+      opts.forEach((oo)=>{
         const btn=document.createElement('button'); btn.className='opt';
-        btn.textContent=o.text;
+        btn.textContent=oo.o.text;
         btn.onclick=()=>{
           let rec=answered[key];
           if(!rec){ rec=answered[key]={wrong:[],solved:false}; }
-          if(rec.solved || rec.wrong.includes(oi)) return;   // da khoa thi bo qua
-          if(o.correct) rec.solved=true;
-          else rec.wrong.push(oi);
+          if(rec.solved || rec.wrong.includes(oo.oi)) return;
+          if(oo.o.correct) rec.solved=true;
+          else rec.wrong.push(oo.oi);
           reveal();        // chi cap nhat cau nay, khong ve lai ca trang
           updateScore();
         };
         btns.push(btn);
         card.appendChild(btn);
       });
-      if(answered[key]) reveal();   // giu trang thai khi loc/doi chuong
+      if(answered[key]) reveal();   // giu trang thai khi doi che do xem
       root.appendChild(card);
     });
   });
